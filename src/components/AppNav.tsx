@@ -11,15 +11,17 @@ import { addDays } from '@/lib/format'
 import { TABS, isDatedPath, tabForPath, visibleItems } from '@/lib/nav'
 import type { UserRole } from '@/lib/database.types'
 
-/* ── the four doors ─────────────────────────────────────────────────────── */
+/* ── the five doors ─────────────────────────────────────────────────────── */
 
+/** Along the top, where a desktop has the room. Hidden on a phone, which gets
+ *  the same doors along the bottom instead. */
 export function TabBar({ role }: { role: UserRole }) {
   const t = useT()
   const pathname = usePathname()
   const active = tabForPath(pathname)
 
   return (
-    <div className="no-print flex gap-1 overflow-x-auto px-4 sm:px-6">
+    <nav aria-label={t('nav.doors')} className="no-print hidden gap-1 px-4 sm:flex sm:px-6">
       {TABS.map((tab) => {
         const items = visibleItems(tab.key, role)
         if (items.length === 0) return null
@@ -37,7 +39,48 @@ export function TabBar({ role }: { role: UserRole }) {
           </Link>
         )
       })}
-    </div>
+    </nav>
+  )
+}
+
+/**
+ * On a phone the doors sit along the bottom, where a thumb reaches them —
+ * the counter already works this way. Along the top they did not fit: the
+ * fifth door was pushed off the edge with nothing to say the row scrolled,
+ * and everything behind it (reports, settings, logins) was invisible.
+ */
+export function BottomTabBar({ role }: { role: UserRole }) {
+  const t = useT()
+  const pathname = usePathname()
+  const active = tabForPath(pathname)
+  const tabs = TABS.filter((tab) => visibleItems(tab.key, role).length > 0)
+
+  return (
+    <nav
+      aria-label={t('nav.doors')}
+      className="no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-divider bg-surface px-1.5 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:hidden"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+    >
+      {tabs.map((tab) => {
+        const on = active === tab.key
+        return (
+          <Link
+            key={tab.key}
+            href={visibleItems(tab.key, role)[0].href}
+            aria-current={on ? 'page' : undefined}
+            className={`flex min-h-[56px] flex-col items-center justify-center gap-[5px] text-[12px] ${
+              on ? 'font-bold text-text' : 'font-semibold text-neutral-700'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`h-[5px] w-7 rounded-full ${on ? 'bg-accent' : 'bg-transparent'}`}
+            />
+            {t(tab.label)}
+          </Link>
+        )
+      })}
+    </nav>
   )
 }
 

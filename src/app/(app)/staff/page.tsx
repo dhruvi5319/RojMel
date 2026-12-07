@@ -2,44 +2,29 @@ import { requireBackOffice , pumpToday } from '@/lib/auth'
 import { rotationRoleOn, shiftLabel } from '@/lib/shifts'
 import { createClient } from '@/lib/supabase/server'
 import { getT } from '@/lib/i18n/server'
-import {formatDate, money, monthEnd} from '@/lib/format'
-import type { Staff, StaffPayment, StaffWork } from '@/lib/database.types'
-import {
-  Badge, Card, CardHeader, Empty, PageHeader, Stat, TableWrap, Td, Th,
-} from '@/components/ui'
-import { DeleteButton } from '@/components/DeleteButton'
-import { EditableRow } from '@/components/EditableRow'
-import { EditStaffPaymentForm } from './EditStaffPaymentForm'
+import Link from 'next/link'
+import { formatDate, money } from '@/lib/format'
+import type { Staff, StaffWork } from '@/lib/database.types'
+import { Badge, Card, CardHeader, Empty, PageHeader } from '@/components/ui'
 import { Collapsible } from '@/components/Collapsible'
-import { MonthPicker } from '@/components/MonthPicker'
-import { AddStaffForm, EditStaffForm, PayStaffForm } from './StaffForms'
-import { deleteStaffPayment } from './actions'
+import { AddStaffForm, EditStaffForm } from './StaffForms'
 
 export const dynamic = 'force-dynamic'
 
-interface PaymentRow extends StaffPayment {
-  staff: { name: string } | null
-}
-
-export default async function StaffPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ month?: string }>
-}) {
+/**
+ * Who works the pump: the roster, the shift each normally works, and what the
+ * counter says they did this month. What they are paid is its own page under
+ * Money (`/staff/pay`) — paying somebody is money going out, and adding a
+ * filler is setting the pump up.
+ */
+export default async function StaffPage() {
   const session = await requireBackOffice()
   const t = await getT()
   const supabase = await createClient()
   const today = pumpToday(session)
-  const month = (await searchParams).month || today.slice(0, 7)
 
-  const [staffRes, paymentsRes, workRes] = await Promise.all([
+  const [staffRes, workRes] = await Promise.all([
     supabase.from('staff').select('*').order('is_active', { ascending: false }).order('name'),
-    supabase
-      .from('staff_payments')
-      .select('*, staff(name)')
-      .gte('payment_date', `${month}-01`)
-      .lte('payment_date', monthEnd(`${month}-01`))
-      .order('payment_date', { ascending: false }),
     // What the counter has recorded about each of them this month.
     supabase.from('v_staff_work').select('*'),
   ])
@@ -47,51 +32,24 @@ export default async function StaffPage({
   const staff = (staffRes.data ?? []) as Staff[]
   const active = staff.filter((s) => s.is_active)
   const departed = staff.filter((s) => !s.is_active)
-  const payments = (paymentsRes.data ?? []) as unknown as PaymentRow[]
   const work = (workRes.data ?? []) as StaffWork[]
   const workOf = (id: string) => work.find((w) => w.staff_id === id)
 
-  // A deduction reduces what is owed rather than adding to what was paid out.
-  const paidOut = payments
-    .filter((p) => p.type !== 'deduction')
-    .reduce((s, p) => s + Number(p.amount), 0)
-  const salaryBill = active.reduce((s, m) => s + Number(m.monthly_salary), 0)
-
   return (
     <>
-      <PageHeader title={t('staff.title')} action={<MonthPicker month={month} />} />
-
-      {/* Two salary figures sat side by side with nothing to say how they
-          related. One is what the pump owes every month; the other is what
-          actually went out of the box this one. */}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label={t('staff.workingHere')} value={String(active.length)} />
-        <Stat
-          label={t('staff.monthlyBill')}
-          value={money(salaryBill)}
-          hint={t('staff.monthlyBillHint')}
-        />
-        <Stat
-          label={t('staff.paidThisMonth')}
-          value={money(paidOut)}
-          hint={
-            salaryBill > 0
-              ? `${t('staff.ofTheBill')} ${Math.round((paidOut / salaryBill) * 100)}%`
-              : undefined
-          }
-          tone="accent"
-        />
-      </div>
+      <PageHeader
+        title={t('staff.title')}
+        action={
+          <Link href="/staff/pay" className="text-[13px] font-semibold text-accent">
+            {t('nav.staffPay')} →
+          </Link>
+        }
+      />
 
       <div className="mb-4 flex flex-col gap-3">
         <Collapsible title={t('staff.new')}>
           <AddStaffForm />
         </Collapsible>
-        {active.length > 0 ? (
-          <Collapsible title={t('staff.pay')}>
-            <PayStaffForm staff={active} today={today} />
-          </Collapsible>
-        ) : null}
       </div>
 
       <Card>
@@ -195,59 +153,6 @@ export default async function StaffPage({
         </div>
       ) : null}
 
-      <div className="mt-6">
-        <Card>
-          <CardHeader title={t('staff.payments')} />
-          {payments.length === 0 ? (
-            <Empty>{t('common.none')}</Empty>
-          ) : (
-            <TableWrap>
-              <thead>
-                <tr>
-                  <Th>{t('common.date')}</Th>
-                  <Th>{t('staff.title')}</Th>
-                  <Th>{t('common.category')}</Th>
-                  <Th>{t('staff.month')}</Th>
-                  <Th className="text-right">{t('common.amount')}</Th>
-                  <Th />
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <EditableRow
-                    key={p.id}
-                    span={5}
-                    label="Edit payment"
-                    cells={<>
-                    <Td className="whitespace-nowrap">{formatDate(p.payment_date)}</Td>
-                    <Td className="font-medium">{p.staff?.name ?? '—'}</Td>
-                    <Td>
-                      <Badge tone={p.type === 'deduction' ? 'danger' : 'neutral'}>
-                        {t(`staff.type.${p.type}`)}
-                      </Badge>
-                    </Td>
-                    <Td className="text-neutral-600">
-                      {p.period_month ? p.period_month.slice(0, 7) : '—'}
-                    </Td>
-                    <Td className="tabular text-right font-semibold">
-                      {money(p.amount)}
-                    </Td>
-                    </>}
-                    actions={
-                      <DeleteButton
-                        action={deleteStaffPayment}
-                        fields={{ id: p.id }}
-                        label="Delete payment"
-                      />
-                    }
-                    form={<EditStaffPaymentForm payment={p} />}
-                  />
-                ))}
-              </tbody>
-            </TableWrap>
-          )}
-        </Card>
-      </div>
     </>
   )
 }

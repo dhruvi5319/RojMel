@@ -164,7 +164,7 @@ export default async function EquipmentPage() {
                 <Th>{t('common.name')}</Th>
                 <Th>{t('set.fuels')}</Th>
                 <Th className="text-right">{t('stock.capacity')}</Th>
-                <Th className="text-right">{t('cust.openingBalance')}</Th>
+                <Th className="text-right">{t('set.openingStock')}</Th>
               </tr>
             </thead>
             <tbody>

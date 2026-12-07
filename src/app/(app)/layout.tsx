@@ -1,7 +1,7 @@
 import { Fuel } from 'lucide-react'
 import { pumpToday, requireBackOffice } from '@/lib/auth'
 import { getT } from '@/lib/i18n/server'
-import { DateStepper, LanguageSeg, PillBar, TabBar } from '@/components/AppNav'
+import { BottomTabBar, DateStepper, LanguageSeg, PillBar, TabBar } from '@/components/AppNav'
 import { SignOutButton } from '@/components/SignOutButton'
 import { Badge } from '@/components/ui'
 
@@ -56,10 +56,11 @@ export default async function AppLayout({
 
       <div className="flex-1 bg-bg">
         <PillBar role={profile.role} />
-        <main className="px-4 py-5 sm:px-6">
+        <main className="px-4 pt-5 pb-28 sm:px-6 sm:pb-5">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
+      <BottomTabBar role={profile.role} />
     </div>
   )
 }

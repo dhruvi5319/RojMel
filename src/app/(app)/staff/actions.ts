@@ -66,6 +66,7 @@ export async function addStaff(_prev: FormState, data: FormData): Promise<FormSt
 
   if (error) return { error: friendly(error) }
   revalidatePath('/staff')
+  revalidatePath('/staff/pay')
   return { ok: true }
 }
 
@@ -97,6 +98,7 @@ export async function updateStaff(_prev: FormState, data: FormData): Promise<For
   if (outcome.error) return outcome
 
   revalidatePath('/staff')
+  revalidatePath('/staff/pay')
   return { ok: true }
 }
 
@@ -119,6 +121,7 @@ export async function payStaff(_prev: FormState, data: FormData): Promise<FormSt
 
   if (error) return { error: friendly(error) }
   revalidatePath('/staff')
+  revalidatePath('/staff/pay')
   revalidatePath('/')
   return { ok: true }
 }
@@ -135,6 +138,7 @@ export async function deleteStaffPayment(
   )
   if (outcome.error) return outcome
   revalidatePath('/staff')
+  revalidatePath('/staff/pay')
   revalidatePath('/')
   return { ok: true }
 }
@@ -166,6 +170,7 @@ export async function updateStaffPayment(
   if (outcome.error) return outcome
 
   revalidatePath('/staff')
+  revalidatePath('/staff/pay')
   revalidatePath('/')
   return { ok: true }
 }

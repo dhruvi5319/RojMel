@@ -79,7 +79,7 @@ export default async function StockPage() {
 
       {tanks.length === 0 ? (
         <Alert tone="accent">
-          No tanks configured yet. Add them under {t('nav.settings')}.
+          {t('stock.noTanks')}
         </Alert>
       ) : null}
 
