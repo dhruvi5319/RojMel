@@ -62,7 +62,7 @@ export function EditTankForm({ tank }: { tank: Tank }) {
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('cust.openingBalance')} hint={t('set.openingStockHint')}>
+        <Field label={t('set.openingStock')} hint={t('set.openingStockHint')}>
           <NumberInput
             name="opening_stock_litres"
             step="0.001"

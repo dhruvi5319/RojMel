@@ -343,7 +343,7 @@ await check('staff: rotates weekly, and shows this week\'s answer', async () => 
 })
 
 await check('staff: pay salary', async () => {
-  await page.goto(`${BASE}/staff`)
+  await page.goto(`${BASE}/staff/pay`)
   await openPanel('Pay staff')
   const form = page.locator('form').filter({ has: page.locator('select[name=staff_id]') })
   await selectContaining('select[name=staff_id]', `Filler ${STAMP}`)
@@ -948,7 +948,7 @@ await check('payments: EDIT the amount', async () => {
 })
 
 await check('staff: EDIT the salary payment', async () => {
-  await page.goto(`${BASE}/staff`)
+  await page.goto(`${BASE}/staff/pay`)
   await openRowEditor('₹7,321.00')
   const f = page.locator('td[colspan] form')
   await f.locator('input[name=amount]').fill('7999')
@@ -2007,6 +2007,76 @@ await check('admin: retiring a pump locks its owner out, restoring hands it back
   await login(adminOwnerEmail, adminOwnerNewPassword)
   if (!/Today|Settings/i.test(await body())) {
     throw new Error('restoring the pump did not give its owner back their access')
+  }
+})
+
+/**
+ * A pump nobody has set up yet says so, and the list ticks itself off as the
+ * owner does the work — nothing is stored, so adding a filler is what ticks
+ * "The fillers". Signed in as the fresh pump's owner from the check above.
+ */
+await check('setup: a new pump’s owner is shown what to set up, and it ticks itself', async () => {
+  await page.goto(`${BASE}/`, { waitUntil: 'load' })
+  const banner = page.getByTestId('setup-banner')
+  if (!(await banner.isVisible())) throw new Error('no setup banner on a brand-new pump')
+  if (!/0 \/ \d+ done/.test(await banner.innerText())) {
+    throw new Error('a brand-new pump did not read 0 done')
+  }
+  await banner.click()
+  await page.waitForURL((u) => u.pathname === '/start')
+  const step = (key) => page.locator(`li[data-step="${key}"]`)
+  if ((await step('staff').getAttribute('data-done')) !== 'false') {
+    throw new Error('a pump with no fillers showed fillers as done')
+  }
+  // The map lists every page, the owner-only ones included.
+  for (const name of ['Money log', 'Reports', 'Logins', 'Staff pay']) {
+    if (!(await body()).includes(name)) throw new Error(`the map is missing ${name}`)
+  }
+
+  await page.goto(`${BASE}/staff`, { waitUntil: 'load' })
+  await openPanel('Add staff')
+  const form = page.locator('form').filter({ has: page.locator('input[name=monthly_salary]') })
+    .filter({ has: page.locator('input[name=joined_on]') })
+  await form.locator('input[name=name]').fill(`Setup Filler ${STAMP}`)
+  await form.locator('input[name=monthly_salary]').fill('12000')
+  await submitIn(form)
+  await reflects(`Setup Filler ${STAMP}`)
+
+  await page.goto(`${BASE}/start`, { waitUntil: 'load' })
+  if ((await step('staff').getAttribute('data-done')) !== 'true') {
+    throw new Error('adding a filler did not tick "The fillers"')
+  }
+})
+
+/**
+ * The five doors. On a phone they sit along the bottom and every one must be
+ * on screen — along the top the fifth was pushed off the edge, and what was
+ * behind it could not be found. Money opens on Reports for the owner and on
+ * Running costs for the manager, and a page lights the door it lives behind.
+ */
+await check('nav: every door is on a phone screen, and lands each role on its page', async () => {
+  for (const [email, moneyLands] of [['father@test.in', '/reports'], ['manager@test.in', '/expenses']]) {
+    await login(email)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${BASE}/`, { waitUntil: 'load' })
+    const bar = page.locator('nav[aria-label="The app\'s sections"]:visible')
+    for (const door of ['Today', 'Customers', 'Stock', 'Money', 'Setup']) {
+      const link = bar.getByRole('link', { name: door, exact: true })
+      if (!(await link.isVisible())) throw new Error(`${email}: the ${door} door is not on a phone screen`)
+      const box = await link.boundingBox()
+      if (!box || box.x < 0 || box.x + box.width > 390) {
+        throw new Error(`${email}: the ${door} door is off the edge of the screen`)
+      }
+    }
+    await bar.getByRole('link', { name: 'Money', exact: true }).click()
+    await page.waitForURL((u) => u.pathname === moneyLands)
+
+    for (const [path, door] of [['/staff/pay', 'Money'], ['/staff', 'Setup'], ['/credit', 'Customers']]) {
+      await page.goto(`${BASE}${path}`, { waitUntil: 'load' })
+      const lit = await bar.locator('a[aria-current="page"]').innerText()
+      if (lit.trim() !== door) throw new Error(`${path} lit "${lit.trim()}", not ${door}`)
+    }
+    await page.setViewportSize({ width: 1400, height: 1000 })
   }
 })
 

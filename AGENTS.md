@@ -470,13 +470,33 @@ The look comes from the Claude Design project *Rojmel petrol pump mockups*
 terracotta accent, olive for anything settled or tallied, Caprasimo headings on
 Figtree body. Retune colour there, not in components.
 
-The shell groups all pages behind a few doors — **Today, Customers, Stock,
-Expense, More** (`src/lib/nav.ts`). A door is named for what is behind it, not
+The shell groups all pages behind five doors — **Today, Customers, Stock,
+Money, Setup** (`src/lib/nav.ts`). A door is named for what is behind it, not
 for the trade's word for it, and never shares its name with a page inside it —
-hence "All customers", "Petrol & diesel", "Running costs" as the pills. The mockups proposed four, but "Pump" had become a
-junk drawer holding both the fuel and the money going out, and nobody hunting
-for the bank deposit looks under Pump. Each door's contents must match its name;
-if one starts holding two ideas, split it rather than widening the label.
+hence "All customers", "Petrol & diesel", "Running costs" as the pills. Each
+door holds one idea: Today is the day's work; Customers is everything udhaar,
+slips included; Money is money going out plus the owner's Reports; Setup is
+what is done once, the people and logins, and your own password. It used to be
+"Expense" (which held Staff and Bank, neither an expense) and "More" (eight
+unrelated pages with Reports lost among them). Each door's contents must match
+its name; if one starts holding two ideas, split it rather than widening the
+label. A door's tab lands on its first visible page, so Money opens on Reports
+for the owner and Running costs for the manager. Staff is split the same way:
+the roster at `/staff` under Setup, what they are paid at `/staff/pay` under
+Money. A path belongs to the longest href it sits under (`itemForPath()`).
+
+On a phone the doors are a bar along the bottom (`BottomTabBar`), like the
+counter's tabs; along the top the fifth door fell off the edge of the screen
+and nothing said the row scrolled. Desktop keeps them along the top.
+
+**Getting started** (`/start`, first under Setup) is where a new owner or
+manager finds out what is there. It has three parts: the setup checklist, what
+each role does every day, and a map of every page. The checklist is never
+ticked by hand. `setupSteps()` in `src/lib/setup.ts` reads each step off the
+data it is about. Today shows a one-line banner pointing there until every
+required step is done. The map is drawn from `TABS`, so every `NavItem` carries
+a `hint`, and a page cannot be added without one line saying what it is for.
+`/setup` is taken: it is the page that connects Supabase.
 
 One date control in the header governs every dated page — arrows for yesterday
 and tomorrow, and the label itself is a date input so any day is one tap away.

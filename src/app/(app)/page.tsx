@@ -12,6 +12,7 @@ import type {
 } from '@/lib/database.types'
 import { Alert, Kicker, Stat } from '@/components/ui'
 import { TodaysRates } from '@/components/TodaysRates'
+import { setupLeft, setupSteps } from '@/lib/setup'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,7 @@ export default async function TheDay({
   const date = (await searchParams).date || pumpToday(session)
   const owner = isOwner(session)
 
-  const [summaryRes, slipsRes, balancesRes, stockRes, nozzleRes, ratesRes, moneyRes] =
+  const [summaryRes, slipsRes, balancesRes, stockRes, ratesRes, moneyRes, steps] =
     await Promise.all([
       supabase.rpc('day_summary', { p_date: date }),
       supabase
@@ -49,18 +50,18 @@ export default async function TheDay({
         .eq('is_active', true)
         .order('balance', { ascending: false }),
       supabase.from('v_tank_cover').select('*').order('name'),
-      supabase.from('nozzles').select('id').limit(1),
       supabase.from('v_fuel_rates').select('*').order('sort_order'),
       // Which half of the day is out, and by how much — what makes a day wrong
       // rather than merely unfinished.
       supabase.from('v_shift_money').select('*').eq('business_date', date).order('sort_order'),
+      // What a new pump still has to be told before a shift can run.
+      setupSteps(supabase, session.station),
     ])
 
   const day = (summaryRes.data ?? null) as DaySummary | null
   const slipCount = slipsRes.count ?? 0
   const customers = (balancesRes.data ?? []) as CustomerBalance[]
   const tanks = (stockRes.data ?? []) as TankCover[]
-  const notSetUp = (nozzleRes.data ?? []).length === 0
   const rates = (ratesRes.data ?? []) as FuelRate[]
   const staleRates = rates.filter((r) => !r.set_today)
   const shifts = (moneyRes.data ?? []) as ShiftMoney[]
@@ -100,18 +101,29 @@ export default async function TheDay({
   const shown = attention.slice(0, 4)
   const moreCount = attention.length - shown.length
 
-  const setUpWarning = notSetUp ? (
-    <div className="mb-5">
-      <Alert tone="accent">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span>{t('dash.notSetUp')}</span>
-          <Link href="/settings" className="font-semibold underline">
-            {t('nav.settings')} →
-          </Link>
-        </div>
-      </Alert>
-    </div>
-  ) : null
+  /* Until the pump is set up, one line on top saying how far along it is and
+     what comes next — the list itself lives on Getting started. */
+  const left = setupLeft(steps)
+  const required = steps.filter((st) => !st.optional)
+  const setUpWarning =
+    left.length > 0 ? (
+      <Link
+        href="/start"
+        data-testid="setup-banner"
+        className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[22px] bg-accent-100 px-4 py-3 text-accent-800 transition hover:bg-accent-200"
+      >
+        <span className="font-semibold">
+          {t('dash.setupTitle')} ·{' '}
+          <span className="tabular">
+            {required.length - left.length} / {required.length} {t('setup.done')}
+          </span>
+        </span>
+        <span className="min-w-0 flex-1 text-[13.5px]">
+          {t('dash.setupNext')}: {t(left[0].label)}
+        </span>
+        <span className="font-semibold underline">{t('nav.setup')} →</span>
+      </Link>
+    ) : null
 
   const needsALook =
     attention.length > 0 ? (

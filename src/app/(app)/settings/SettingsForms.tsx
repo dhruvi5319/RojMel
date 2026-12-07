@@ -134,7 +134,7 @@ export function TankForm({ fuels }: { fuels: FuelType[] }) {
         <Field label={t('stock.capacity')}>
           <NumberInput name="capacity_litres" step="1" />
         </Field>
-        <Field label={t('cust.openingBalance')} hint="Litres in the tank on day one">
+        <Field label={t('set.openingStock')} hint={t('set.openingStockHint')}>
           <NumberInput name="opening_stock_litres" step="0.001" />
         </Field>
         <Field label={t('set.effectiveFrom')}>
